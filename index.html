@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2570a8" />
+  <title>Island Factory 3D</title>
+</head>
+<body>
+  <div id="app">
+    <canvas id="glCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <header class="hud-top">
+      <div class="glass panel-resources">
+        <div class="res-item" title="Железные слитки">
+          <span class="res-dot" style="background:#e2e8f0;border-color:#64748b"></span>
+          <span class="res-name">Железо</span>
+          <span id="cnt-iron_ingot" class="res-val">0</span>
+        </div>
+        <div class="res-item" title="Медные слитки">
+          <span class="res-dot" style="background:#f97316;border-color:#9a3412"></span>
+          <span class="res-name">Медь</span>
+          <span id="cnt-copper_ingot" class="res-val val-orange">0</span>
+        </div>
+        <div class="res-item" title="Кирпичи">
+          <span class="res-dot" style="background:#d6d3d1;border-color:#78716c"></span>
+          <span class="res-name">Кирпичи</span>
+          <span id="cnt-stone_brick" class="res-val val-stone">0</span>
+        </div>
+        <div class="res-item" title="Железные шестерни">
+          <span class="res-dot dot-round" style="background:#38bdf8;border-color:#0284c7"></span>
+          <span class="res-name">Шестерни</span>
+          <span id="cnt-iron_gear" class="res-val val-sky">0</span>
+        </div>
+        <div class="res-item" title="Медные катушки">
+          <span class="res-dot dot-round" style="background:#facc15;border-color:#a16207"></span>
+          <span class="res-name">Катушки</span>
+          <span id="cnt-copper_coil" class="res-val val-yellow">0</span>
+        </div>
+      </div>
+
+      <div class="glass panel-status">
+        <span id="fpsLabel" class="fps-label">60 FPS</span>
+        <button id="btnSpeed" class="mini-btn" title="Скорость / Пауза (Пробел)">1×</button>
+        <button id="btnSave" class="mini-btn" title="Сохранить (Ctrl+S)">💾</button>
+        <button id="btnHelp" class="mini-btn" title="Управление и рецепты">?</button>
+        <button id="btnReset" class="mini-btn" title="Сбросить остров">↺</button>
+      </div>
+    </header>
+
+    <!-- Camera Controls -->
+    <aside class="cam-controls">
+      <button id="camRotL" class="glass cam-btn" title="Повернуть камеру (Q)">⟲</button>
+      <button id="camRotR" class="glass cam-btn" title="Повернуть камеру (E)">⟳</button>
+      <button id="camZoomIn" class="glass cam-btn" title="Приблизить (+)">+</button>
+      <button id="camZoomOut" class="glass cam-btn" title="Отдалить (−)">−</button>
+      <button id="camTilt" class="glass cam-btn cam-btn-sm" title="Вид 3D / Сверху (V)">3D</button>
+    </aside>
+
+    <!-- Toast -->
+    <div id="toast" class="glass toast"></div>
+
+    <!-- Keyboard hint strip -->
+    <div class="glass kbd-hint">
+      <b>WASD</b> камера · <b>Q/E</b> поворот · <b>R</b> вращать · <b>ЛКМ</b> строить · <b>ПКМ</b> снос/камера
+    </div>
+
+    <!-- Bottom Build Toolbar -->
+    <footer class="hud-bottom">
+      <div class="glass toolbar-wrap">
+        <div id="toolbar" class="toolbar-scroll">
+          <button data-tool="belt" class="tool-btn active">
+            <span class="kbd-badge">1</span>
+            <span class="tool-icon">➡️</span>
+            <span class="tool-label">Лента</span>
+          </button>
+          <button data-tool="extractor" class="tool-btn">
+            <span class="kbd-badge">2</span>
+            <span class="tool-icon">⛏️</span>
+            <span class="tool-label">Бур</span>
+          </button>
+          <button data-tool="furnace" class="tool-btn">
+            <span class="kbd-badge">3</span>
+            <span class="tool-icon">🔥</span>
+            <span class="tool-label">Печка</span>
+          </button>
+          <button data-tool="workshop" class="tool-btn">
+            <span class="kbd-badge">4</span>
+            <span class="tool-icon">⚙️</span>
+            <span class="tool-label">Цех</span>
+          </button>
+          <button data-tool="splitter" class="tool-btn">
+            <span class="kbd-badge">5</span>
+            <span class="tool-icon">🔀</span>
+            <span class="tool-label">Делитель</span>
+          </button>
+          <button data-tool="storage" class="tool-btn">
+            <span class="kbd-badge">6</span>
+            <span class="tool-icon">📦</span>
+            <span class="tool-label">Склад</span>
+          </button>
+          <button data-tool="delete" class="tool-btn tool-del">
+            <span class="kbd-badge">7</span>
+            <span class="tool-icon">🗑️</span>
+            <span class="tool-label">Снос</span>
+          </button>
+        </div>
+
+        <div class="toolbar-sep"></div>
+
+        <button id="btnRotate" class="tool-btn tool-rotate" title="Повернуть здание (R)">
+          <span class="kbd-badge">R</span>
+          <span id="dirArrow" class="tool-icon rotate-arrow">↓</span>
+          <span class="tool-label">Поворот</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Help Modal -->
+    <div id="helpModal" class="modal-backdrop hidden">
+      <div class="glass modal-card">
+        <div class="modal-header">
+          <h2>Island Factory 3D — Управление и рецепты</h2>
+          <button id="closeHelp" class="mini-btn">✕</button>
+        </div>
+        <div class="modal-section">
+          <div class="section-title title-sky">Мышь и клавиатура (любая раскладка RU/UK/EN):</div>
+          <p>• <b>ЛКМ</b> — поставить здание (для Ленты и Сноса можно зажать и вести)</p>
+          <p>• <b>ПКМ клик</b> — быстро снести; <b>ПКМ + вести</b> — вращать камеру 360°</p>
+          <p>• <b>Колёсико</b> — зум; <b>СКМ + вести</b> или <b>WASD / Стрелки</b> — двигать камеру</p>
+          <p>• <b>Q / E</b> — вращать камеру; <b>R</b> — повернуть здание; <b>V</b> — 3D / сверху</p>
+          <p>• <b>1–6</b> — здания; <b>7 / X</b> — снос; <b>Пробел</b> — скорость/пауза; <b>Ctrl+S</b> — сохранить</p>
+        </div>
+        <div class="modal-section">
+          <div class="section-title title-green">Тачскрин:</div>
+          <p>• 1 палец — тап для стройки (повторный тап поворачивает здание), свайп — двигать остров</p>
+          <p>• 2 пальца — зум и поворот камеры (либо кнопки справа)</p>
+        </div>
+        <div class="modal-section">
+          <div class="section-title title-amber">Производственные цепочки:</div>
+          <p>• <b>Бур</b> (на жиле) → Железная руда / Медная руда / Камень</p>
+          <p>• <b>Печка:</b> Железная руда → Слиток · Медная руда → Слиток · Камень → Кирпич</p>
+          <p>• <b>Цех:</b> Железный слиток → Шестерня · Медный слиток → Катушка</p>
+          <p>• <b>Делитель:</b> распределяет предметы по 3 выходам</p>
+          <p>• <b>Склад:</b> принимает и засчитывает любые готовые ресурсы</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
