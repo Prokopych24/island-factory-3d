@@ -7,7 +7,7 @@ import {
   createRockMesh,
   createTreeMesh,
 } from './meshes';
-import { BuildingType, DX, DZ, GRID_SIZE, HALF, ItemKind, ToolType } from './types';
+import { BuildingType, DX, DZ, HALF, ItemKind, ToolType, WORKSHOP_RECIPES } from './types';
 import { WorldState } from './world';
 
 export class FactoryRenderer {
@@ -19,7 +19,7 @@ export class FactoryRenderer {
   public targetZ = -0.2;
   public yaw = Math.PI * 0.25;
   public pitch = 0.76;
-  public dist = 17.5;
+  public dist = 19.0;
   public topView = false;
 
   private readonly world: WorldState;
@@ -33,6 +33,9 @@ export class FactoryRenderer {
   private readonly buildingBundles = new Map<number, BuildingMeshBundle>();
   private readonly itemPrototypes: Record<ItemKind, THREE.Group>;
   private readonly ghostMeshes: Record<BuildingType, THREE.Group>;
+  private readonly landGhostMesh: THREE.Mesh;
+  private readonly landGhostMat: THREE.MeshStandardMaterial;
+
   private readonly activeItemPool: Array<{ kind: ItemKind; obj: THREE.Group }> = [];
   private readonly particlePool: THREE.Mesh[] = [];
   private readonly particleGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -62,21 +65,20 @@ export class FactoryRenderer {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x3a92cc);
-    this.scene.fog = new THREE.Fog(0x3a92cc, 34, 72);
+    this.scene.fog = new THREE.Fog(0x3a92cc, 38, 82);
 
-    this.camera = new THREE.PerspectiveCamera(44, 1, 0.3, 140);
+    this.camera = new THREE.PerspectiveCamera(44, 1, 0.3, 150);
 
-    // Lighting: warm daylight sun + sky/earth hemisphere fill
     const hemi = new THREE.HemisphereLight(0xdbeafe, 0x6b5848, 0.92);
     this.scene.add(hemi);
 
     const sun = new THREE.DirectionalLight(0xfff7e6, 1.45);
-    sun.position.set(16, 26, 14);
+    sun.position.set(18, 28, 16);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.near = 4;
-    sun.shadow.camera.far = 64;
-    const d = 15;
+    sun.shadow.camera.far = 72;
+    const d = 18;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -88,8 +90,7 @@ export class FactoryRenderer {
     fill.position.set(-14, 10, -12);
     this.scene.add(fill);
 
-    // Vast ocean plane
-    const oceanGeo = new THREE.PlaneGeometry(160, 160);
+    const oceanGeo = new THREE.PlaneGeometry(180, 180);
     const oceanMat = new THREE.MeshStandardMaterial({
       color: 0x2679b3,
       roughness: 0.45,
@@ -110,23 +111,23 @@ export class FactoryRenderer {
       this.ghostGroup,
     );
 
-    // Item prototypes
     const itemKinds: ItemKind[] = [
       'iron_ore',
       'copper_ore',
       'stone',
+      'sand_raw',
       'iron_ingot',
       'copper_ingot',
       'stone_brick',
       'iron_gear',
       'copper_coil',
+      'concrete',
     ];
     this.itemPrototypes = {} as Record<ItemKind, THREE.Group>;
     for (const k of itemKinds) {
       this.itemPrototypes[k] = createItemPrototype(k);
     }
 
-    // Translucent 3D ghost previews
     const bTypes: BuildingType[] = ['belt', 'extractor', 'furnace', 'workshop', 'splitter', 'storage'];
     this.ghostMeshes = {} as Record<BuildingType, THREE.Group>;
     for (const bt of bTypes) {
@@ -149,12 +150,24 @@ export class FactoryRenderer {
       this.ghostMeshes[bt] = b;
     }
 
-    // Tile cursor highlight + directional arrow
+    // Translucent 3D land reclamation ghost block
+    this.landGhostMat = new THREE.MeshStandardMaterial({
+      color: 0xe6c98a,
+      transparent: true,
+      opacity: 0.65,
+      roughness: 0.85,
+      flatShading: true,
+    });
+    this.landGhostMesh = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.62, 0.98), this.landGhostMat);
+    this.landGhostMesh.visible = false;
+    this.ghostGroup.add(this.landGhostMesh);
+
+    // Tile cursor frame + directional arrow
     this.cursorFrame = new THREE.Group();
     this.cursorFrameMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.8,
     });
     const barGeoX = new THREE.BoxGeometry(0.96, 0.03, 0.06);
     const barGeoZ = new THREE.BoxGeometry(0.06, 0.03, 0.96);
@@ -178,8 +191,7 @@ export class FactoryRenderer {
     arrowShape.lineTo(0.07, 0.10);
     arrowShape.lineTo(0.20, 0.10);
     arrowShape.closePath();
-    const arrowGeo = new THREE.ShapeGeometry(arrowShape);
-    this.cursorArrow = new THREE.Mesh(arrowGeo, this.cursorArrowMat);
+    this.cursorArrow = new THREE.Mesh(new THREE.ShapeGeometry(arrowShape), this.cursorArrowMat);
     this.cursorArrow.rotation.x = Math.PI / 2;
     this.cursorArrow.position.y = 0.04;
     this.cursorFrame.add(this.cursorArrow);
@@ -213,7 +225,6 @@ export class FactoryRenderer {
 
     const tileGeo = new THREE.BoxGeometry(1.0, 0.62, 1.0);
     const foamGeo = new THREE.PlaneGeometry(1.55, 1.55);
-
     const gridPoints: number[] = [];
 
     for (const t of this.world.tiles) {
@@ -232,8 +243,16 @@ export class FactoryRenderer {
       block.receiveShadow = true;
       this.terrainGroup.add(block);
 
-      // Turquoise shallow-water foam around coast tiles
-      if (t.biome === 'sand') {
+      // Show turquoise shallow water foam around any tile bordering ocean
+      let bordersWater = false;
+      for (let d = 0; d < 4; d++) {
+        const nb = this.world.getTile(t.x + DX[d], t.z + DZ[d]);
+        if (!nb || !nb.land) {
+          bordersWater = true;
+          break;
+        }
+      }
+      if (bordersWater) {
         const foam = new THREE.Mesh(foamGeo, foamMat);
         foam.rotation.x = -Math.PI / 2;
         foam.position.set(wx, -0.55, wz);
@@ -241,7 +260,6 @@ export class FactoryRenderer {
         this.oceanRimMeshes.push(foam);
       }
 
-      // Crisp cell borders
       const x0 = wx - 0.5, x1 = wx + 0.5, z0 = wz - 0.5, z1 = wz + 0.5, y = 0.005;
       gridPoints.push(
         x0, y, z0, x1, y, z0,
@@ -259,6 +277,7 @@ export class FactoryRenderer {
       opacity: 0.26,
     });
     this.terrainGroup.add(new THREE.LineSegments(lineGeo, lineMat));
+    this.world.dirtyTerrain = false;
   }
 
   public syncStaticEntities(): void {
@@ -292,6 +311,11 @@ export class FactoryRenderer {
         const bundle = createBuildingMesh(t.building.type);
         bundle.group.position.set(wx, 0, wz);
         bundle.group.rotation.y = (t.building.dir * Math.PI) / 2;
+        if (t.building.type === 'workshop' && bundle.recipeMat) {
+          const col = WORKSHOP_RECIPES[t.building.recipe].indicatorColor;
+          bundle.recipeMat.color.setHex(col);
+          bundle.recipeMat.emissive.setHex(col);
+        }
         this.buildingGroup.add(bundle.group);
         this.buildingBundles.set(i, bundle);
       }
@@ -345,6 +369,7 @@ export class FactoryRenderer {
     for (const k of Object.keys(this.ghostMeshes) as BuildingType[]) {
       this.ghostMeshes[k].visible = false;
     }
+    this.landGhostMesh.visible = false;
 
     if (!tile) {
       this.cursorFrame.visible = false;
@@ -358,8 +383,30 @@ export class FactoryRenderer {
     }
 
     const [wx, wz] = this.world.tileToWorld(tile.x, tile.z);
+
+    // Land reclamation tools (Sand / Grass)
+    if (tool === 'place_sand' || tool === 'place_grass') {
+      const kind = tool === 'place_sand' ? 'sand' : 'grass';
+      const check = this.world.canPlaceLand(tile.x, tile.z, kind);
+      this.cursorFrame.visible = true;
+      this.cursorFrame.position.set(wx, 0, wz);
+      this.cursorFrame.rotation.y = 0;
+      this.cursorFrameMat.color.setHex(check.ok ? (kind === 'sand' ? 0xfbbf24 : 0x4ade80) : 0xf87171);
+      this.cursorArrow.visible = false;
+
+      if (showGhostMesh) {
+        this.landGhostMesh.visible = true;
+        this.landGhostMesh.position.set(wx, -0.3, wz);
+        this.landGhostMat.color.setHex(
+          check.ok ? (kind === 'sand' ? 0xe6c98a : 0x6dbd54) : 0xef4444,
+        );
+      }
+      return;
+    }
+
     const isDel = tool === 'delete';
-    const invalid = !t.land || (tool === 'extractor' && !t.ore);
+    const invalid =
+      !t.land || (tool === 'extractor' && !t.ore && t.biome !== 'sand');
 
     this.cursorFrame.visible = true;
     this.cursorFrame.position.set(wx, 0, wz);
@@ -373,34 +420,32 @@ export class FactoryRenderer {
       ghost.visible = true;
       ghost.position.set(wx, 0, wz);
       ghost.rotation.y = (dir * Math.PI) / 2;
-      const tintColor = invalid ? 0xff6b6b : 0xffffff;
       ghost.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const m = (obj as THREE.Mesh).material as THREE.MeshStandardMaterial;
-          m.emissive.setHex(invalid ? 0x991b1b : 0x0c4a6e);
+          m.emissive.setHex(invalid ? 0xff4444 : 0x0c4a6e);
           m.emissiveIntensity = invalid ? 0.55 : 0.22;
-          m.color.multiplyScalar(1); // keep original albedo
-          if (invalid) m.emissive.setHex(tintColor);
         }
       });
     }
   }
 
   public render(time: number): void {
+    if (this.world.dirtyTerrain) {
+      this.buildStaticIsland();
+    }
     if (this.world.dirtyBuildings) {
       this.syncStaticEntities();
     }
 
     this.updateCamera();
 
-    // Subtle animated shoreline foam
     const foamScale = 1 + Math.sin(time * 2.1) * 0.05;
     for (let i = 0; i < this.oceanRimMeshes.length; i++) {
       this.oceanRimMeshes[i].scale.set(foamScale, foamScale, 1);
     }
 
-    // Animate buildings & place moving items on belts
-    const beltPhase = (this.world.simTime * 1.25) % 0.5;
+    const beltPhase = (this.world.simTime * 1.25 * this.world.getBeltSpeedMultiplier()) % 0.5;
     let usedItems = 0;
 
     for (const [tileIdx, bundle] of this.buildingBundles) {
@@ -441,13 +486,13 @@ export class FactoryRenderer {
           usedItems++;
         }
       } else if (b.type === 'extractor' && bundle.drill) {
-        bundle.drill.rotation.y = this.world.simTime * 4.5;
+        bundle.drill.rotation.y = this.world.simTime * 4.5 * this.world.getDrillSpeedMultiplier();
       } else if (b.type === 'furnace' && bundle.fireMat) {
         bundle.fireMat.emissiveIntensity = b.processing
           ? 0.9 + Math.sin(time * 12) * 0.35
           : 0.25;
       } else if (b.type === 'workshop' && bundle.gear) {
-        if (b.processing) bundle.gear.rotation.y = this.world.simTime * 5.0;
+        if (b.processing) bundle.gear.rotation.y = this.world.simTime * 5.0 * this.world.getMachineSpeedMultiplier();
       } else if (b.type === 'storage' && bundle.beacon && bundle.beaconMat) {
         bundle.beacon.rotation.y = time * 1.6;
         bundle.beaconMat.emissiveIntensity = 0.35 + b.pulse * 1.2;
@@ -458,7 +503,6 @@ export class FactoryRenderer {
       this.activeItemPool[i].obj.visible = false;
     }
 
-    // Update particles
     for (let i = 0; i < this.world.particles.length; i++) {
       const p = this.world.particles[i];
       let mesh = this.particlePool[i];

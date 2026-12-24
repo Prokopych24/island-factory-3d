@@ -12,31 +12,45 @@
 
     <!-- Top HUD -->
     <header class="hud-top">
-      <div class="glass panel-resources">
-        <div class="res-item" title="Железные слитки">
-          <span class="res-dot" style="background:#e2e8f0;border-color:#64748b"></span>
-          <span class="res-name">Железо</span>
-          <span id="cnt-iron_ingot" class="res-val">0</span>
+      <div class="hud-left">
+        <!-- Money & Market button -->
+        <div class="glass panel-money">
+          <span class="money-badge" title="Монеты">🪙 <span id="moneyVal">80</span></span>
+          <button id="btnShop" class="shop-btn" title="Магазин и Рынок (B)">🛒 Магазин</button>
         </div>
-        <div class="res-item" title="Медные слитки">
-          <span class="res-dot" style="background:#f97316;border-color:#9a3412"></span>
-          <span class="res-name">Медь</span>
-          <span id="cnt-copper_ingot" class="res-val val-orange">0</span>
-        </div>
-        <div class="res-item" title="Кирпичи">
-          <span class="res-dot" style="background:#d6d3d1;border-color:#78716c"></span>
-          <span class="res-name">Кирпичи</span>
-          <span id="cnt-stone_brick" class="res-val val-stone">0</span>
-        </div>
-        <div class="res-item" title="Железные шестерни">
-          <span class="res-dot dot-round" style="background:#38bdf8;border-color:#0284c7"></span>
-          <span class="res-name">Шестерни</span>
-          <span id="cnt-iron_gear" class="res-val val-sky">0</span>
-        </div>
-        <div class="res-item" title="Медные катушки">
-          <span class="res-dot dot-round" style="background:#facc15;border-color:#a16207"></span>
-          <span class="res-name">Катушки</span>
-          <span id="cnt-copper_coil" class="res-val val-yellow">0</span>
+
+        <!-- Resource counts -->
+        <div class="glass panel-resources">
+          <div class="res-item" title="Железные слитки (6 🪙)">
+            <span class="res-dot" style="background:#e2e8f0;border-color:#64748b"></span>
+            <span class="res-name">Железо</span>
+            <span id="cnt-iron_ingot" class="res-val">0</span>
+          </div>
+          <div class="res-item" title="Медные слитки (8 🪙)">
+            <span class="res-dot" style="background:#f97316;border-color:#9a3412"></span>
+            <span class="res-name">Медь</span>
+            <span id="cnt-copper_ingot" class="res-val val-orange">0</span>
+          </div>
+          <div class="res-item" title="Кирпичи (7 🪙)">
+            <span class="res-dot" style="background:#d6d3d1;border-color:#78716c"></span>
+            <span class="res-name">Кирпичи</span>
+            <span id="cnt-stone_brick" class="res-val val-stone">0</span>
+          </div>
+          <div class="res-item" title="Железные шестерни (14 🪙)">
+            <span class="res-dot dot-round" style="background:#38bdf8;border-color:#0284c7"></span>
+            <span class="res-name">Шестерни</span>
+            <span id="cnt-iron_gear" class="res-val val-sky">0</span>
+          </div>
+          <div class="res-item" title="Медные катушки (18 🪙)">
+            <span class="res-dot dot-round" style="background:#facc15;border-color:#a16207"></span>
+            <span class="res-name">Катушки</span>
+            <span id="cnt-copper_coil" class="res-val val-yellow">0</span>
+          </div>
+          <div class="res-item" title="Бетон (32 🪙)">
+            <span class="res-dot" style="background:#94a3b8;border-color:#334155"></span>
+            <span class="res-name">Бетон</span>
+            <span id="cnt-concrete" class="res-val val-concrete">0</span>
+          </div>
         </div>
       </div>
 
@@ -63,7 +77,7 @@
 
     <!-- Keyboard hint strip -->
     <div class="glass kbd-hint">
-      <b>WASD</b> камера · <b>Q/E</b> поворот · <b>R</b> вращать · <b>ЛКМ</b> строить · <b>ПКМ</b> снос/камера
+      <b>WASD</b> камера · <b>Q/E</b> поворот · <b>R</b> вращать · <b>B</b> магазин · <b>Клик по Цеху</b> выбор рецепта
     </div>
 
     <!-- Bottom Build Toolbar -->
@@ -105,6 +119,21 @@
             <span class="tool-icon">🗑️</span>
             <span class="tool-label">Снос</span>
           </button>
+
+          <div class="toolbar-sep-inner"></div>
+
+          <button data-tool="place_sand" class="tool-btn tool-land-sand" title="Отсыпать воду в песок (8)">
+            <span class="kbd-badge">8</span>
+            <span class="stock-pill" id="pill-sand">3</span>
+            <span class="tool-icon">🏖️</span>
+            <span class="tool-label">Песок</span>
+          </button>
+          <button data-tool="place_grass" class="tool-btn tool-land-grass" title="Положить грунт на песок или воду (9)">
+            <span class="kbd-badge">9</span>
+            <span class="stock-pill" id="pill-grass">2</span>
+            <span class="tool-icon">🌱</span>
+            <span class="tool-label">Грунт</span>
+          </button>
         </div>
 
         <div class="toolbar-sep"></div>
@@ -117,33 +146,113 @@
       </div>
     </footer>
 
+    <!-- Market / Shop Modal -->
+    <div id="shopModal" class="modal-backdrop hidden">
+      <div class="glass modal-card modal-wide">
+        <div class="modal-header">
+          <div class="shop-title-row">
+            <h2>🛒 Рынок и Магазин</h2>
+            <span class="money-badge">🪙 <span id="shopMoneyVal">80</span></span>
+          </div>
+          <button id="closeShop" class="mini-btn">✕</button>
+        </div>
+
+        <div class="shop-tabs">
+          <button id="tabSell" class="shop-tab active">💰 Продажа товаров</button>
+          <button id="tabBuy" class="shop-tab">🏝️ Территория и Апгрейды</button>
+        </div>
+
+        <!-- SELL TAB -->
+        <div id="shopSellPane" class="shop-pane">
+          <div class="autosell-bar">
+            <label class="autosell-label">
+              <input id="chkAutoSell" type="checkbox" />
+              <span><b>Автопродажа со склада</b> — сразу превращать товары в монеты</span>
+            </label>
+            <button id="btnSellAll" class="action-btn btn-gold">Продать всё (+<span id="sellAllVal">0</span> 🪙)</button>
+          </div>
+          <div id="sellList" class="shop-list"></div>
+        </div>
+
+        <!-- BUY TAB -->
+        <div id="shopBuyPane" class="shop-pane hidden">
+          <div class="shop-subtitle">Расширение острова (ставится инструментами 8 и 9):</div>
+          <div class="buy-grid">
+            <div class="buy-card">
+              <div class="buy-head">
+                <span>🏖️ <b>Песок</b></span>
+                <span class="buy-stock">В наличии: <b id="shopSandStock">3</b></span>
+              </div>
+              <div class="buy-desc">Отсыпает воду рядом с берегом в песчаный пляж (на нём можно строить и добывать песок буром!).</div>
+              <div class="buy-actions">
+                <button id="buySand1" class="action-btn">+1 (20 🪙)</button>
+                <button id="buySand5" class="action-btn btn-sky">+5 (90 🪙)</button>
+              </div>
+            </div>
+
+            <div class="buy-card">
+              <div class="buy-head">
+                <span>🌱 <b>Грунт</b></span>
+                <span class="buy-stock">В наличии: <b id="shopGrassStock">2</b></span>
+              </div>
+              <div class="buy-desc">Превращает песок в зелёную лужайку или сразу отсыпает воду рядом с берегом в зелёную землю.</div>
+              <div class="buy-actions">
+                <button id="buyGrass1" class="action-btn">+1 (35 🪙)</button>
+                <button id="buyGrass5" class="action-btn btn-green">+5 (160 🪙)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="shop-subtitle" style="margin-top:12px">Улучшения фабрики (+25% к скорости за уровень):</div>
+          <div id="upgradeList" class="shop-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Workshop Recipe Selector Modal -->
+    <div id="workshopModal" class="modal-backdrop hidden">
+      <div class="glass modal-card">
+        <div class="modal-header">
+          <h2>⚙️ Настройка Цеха</h2>
+          <button id="closeWorkshop" class="mini-btn">✕</button>
+        </div>
+
+        <div id="workshopStatus" class="ws-status"></div>
+
+        <div class="ws-hint">Выбери, что будет производить этот Цех:</div>
+        <div id="workshopRecipeList" class="ws-recipe-list"></div>
+
+        <div class="ws-footer">
+          <button id="wsRotateBtn" class="action-btn">↻ Повернуть (90°)</button>
+          <button id="wsDeleteBtn" class="action-btn btn-danger">🗑️ Снести Цех</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Help Modal -->
     <div id="helpModal" class="modal-backdrop hidden">
       <div class="glass modal-card">
         <div class="modal-header">
-          <h2>Island Factory 3D — Управление и рецепты</h2>
+          <h2>Island Factory 3D — Помощь и рецепты</h2>
           <button id="closeHelp" class="mini-btn">✕</button>
         </div>
         <div class="modal-section">
-          <div class="section-title title-sky">Мышь и клавиатура (любая раскладка RU/UK/EN):</div>
-          <p>• <b>ЛКМ</b> — поставить здание (для Ленты и Сноса можно зажать и вести)</p>
+          <div class="section-title title-sky">Мышь и клавиатура (RU/UK/EN):</div>
+          <p>• <b>ЛКМ</b> — строить (для Ленты, Сноса, Песка и Грунта можно зажать и вести)</p>
+          <p>• <b>Клик по Цеху</b> — открыть выбор рецепта (Шестерни, Катушки, Бетон)</p>
           <p>• <b>ПКМ клик</b> — быстро снести; <b>ПКМ + вести</b> — вращать камеру 360°</p>
-          <p>• <b>Колёсико</b> — зум; <b>СКМ + вести</b> или <b>WASD / Стрелки</b> — двигать камеру</p>
-          <p>• <b>Q / E</b> — вращать камеру; <b>R</b> — повернуть здание; <b>V</b> — 3D / сверху</p>
-          <p>• <b>1–6</b> — здания; <b>7 / X</b> — снос; <b>Пробел</b> — скорость/пауза; <b>Ctrl+S</b> — сохранить</p>
+          <p>• <b>WASD / Стрелки</b> — камера · <b>Q/E</b> — поворот · <b>R</b> — вращать здание · <b>B</b> — Магазин</p>
+          <p>• <b>1–6</b> здания · <b>7/X</b> снос · <b>8/9</b> песок/грунт · <b>Пробел</b> скорость · <b>Ctrl+S</b> сохранить</p>
         </div>
         <div class="modal-section">
-          <div class="section-title title-green">Тачскрин:</div>
-          <p>• 1 палец — тап для стройки (повторный тап поворачивает здание), свайп — двигать остров</p>
-          <p>• 2 пальца — зум и поворот камеры (либо кнопки справа)</p>
+          <div class="section-title title-amber">Как сделать Бетон (32 🪙):</div>
+          <p>1. Поставь <b>Бур</b> на <b>Камень</b> → <b>Печка</b> → получишь <b>Кирпич</b>.</p>
+          <p>2. Поставь второй <b>Бур</b> прямо на <b>песчаный берег</b> → он добывает <b>Песок</b>.</p>
+          <p>3. Подведи обе ленты к <b>Цеху</b>, кликни по Цеху и выбери рецепт <b>«Бетон»</b>!</p>
         </div>
         <div class="modal-section">
-          <div class="section-title title-amber">Производственные цепочки:</div>
-          <p>• <b>Бур</b> (на жиле) → Железная руда / Медная руда / Камень</p>
-          <p>• <b>Печка:</b> Железная руда → Слиток · Медная руда → Слиток · Камень → Кирпич</p>
-          <p>• <b>Цех:</b> Железный слиток → Шестерня · Медный слиток → Катушка</p>
-          <p>• <b>Делитель:</b> распределяет предметы по 3 выходам</p>
-          <p>• <b>Склад:</b> принимает и засчитывает любые готовые ресурсы</p>
+          <div class="section-title title-green">Расширение острова:</div>
+          <p>Продавай товары в <b>Магазине (B)</b>, покупай <b>Песок (8)</b> и <b>Грунт (9)</b> и отсыпай новые клетки прямо в океан!</p>
         </div>
       </div>
     </div>

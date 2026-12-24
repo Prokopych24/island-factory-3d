@@ -8,8 +8,11 @@ export interface InputCallbacks {
   onToast: (msg: string) => void;
   onToggleSpeed: () => void;
   onToggleTilt: () => void;
+  onToggleShop: () => void;
+  onOpenWorkshop: (x: number, z: number) => void;
   onSave: () => void;
   onEscape: () => void;
+  isModalOpen: () => boolean;
 }
 
 interface PointerData {
@@ -38,6 +41,7 @@ export class InputController {
   private prevPinchAngle: number | null = null;
   private mouseMode: 'paint' | 'pan' | 'orbit' | 'click' | null = null;
   private lastPaintKey: string | null = null;
+  private shownWorkshopHint = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -66,40 +70,42 @@ export class InputController {
   public step(dt: number): void {
     if (this.lastTapTimer > 0) this.lastTapTimer = Math.max(0, this.lastTapTimer - dt);
 
-    const panSpeed = this.renderer.dist * 0.72 * dt;
-    const cy = Math.cos(this.renderer.yaw);
-    const sy = Math.sin(this.renderer.yaw);
+    if (!this.cb.isModalOpen()) {
+      const panSpeed = this.renderer.dist * 0.72 * dt;
+      const cy = Math.cos(this.renderer.yaw);
+      const sy = Math.sin(this.renderer.yaw);
 
-    let moveRight = 0;
-    let moveFwd = 0;
-    if (this.keysDown.has('KeyD') || this.keysDown.has('ArrowRight')) moveRight += 1;
-    if (this.keysDown.has('KeyA') || this.keysDown.has('ArrowLeft')) moveRight -= 1;
-    if (this.keysDown.has('KeyW') || this.keysDown.has('ArrowUp')) moveFwd += 1;
-    if (this.keysDown.has('KeyS') || this.keysDown.has('ArrowDown')) moveFwd -= 1;
+      let moveRight = 0;
+      let moveFwd = 0;
+      if (this.keysDown.has('KeyD') || this.keysDown.has('ArrowRight')) moveRight += 1;
+      if (this.keysDown.has('KeyA') || this.keysDown.has('ArrowLeft')) moveRight -= 1;
+      if (this.keysDown.has('KeyW') || this.keysDown.has('ArrowUp')) moveFwd += 1;
+      if (this.keysDown.has('KeyS') || this.keysDown.has('ArrowDown')) moveFwd -= 1;
 
-    if (moveRight || moveFwd) {
-      const len = Math.hypot(moveRight, moveFwd);
-      moveRight /= len;
-      moveFwd /= len;
-      this.renderer.targetX += (moveRight * cy - moveFwd * sy) * panSpeed;
-      this.renderer.targetZ += (-moveRight * sy - moveFwd * cy) * panSpeed;
-      this.renderer.targetX = Math.max(-HALF, Math.min(HALF, this.renderer.targetX));
-      this.renderer.targetZ = Math.max(-HALF, Math.min(HALF, this.renderer.targetZ));
-    }
+      if (moveRight || moveFwd) {
+        const len = Math.hypot(moveRight, moveFwd);
+        moveRight /= len;
+        moveFwd /= len;
+        this.renderer.targetX += (moveRight * cy - moveFwd * sy) * panSpeed;
+        this.renderer.targetZ += (-moveRight * sy - moveFwd * cy) * panSpeed;
+        this.renderer.targetX = Math.max(-HALF, Math.min(HALF, this.renderer.targetX));
+        this.renderer.targetZ = Math.max(-HALF, Math.min(HALF, this.renderer.targetZ));
+      }
 
-    let rot = 0;
-    if (this.keysDown.has('KeyQ')) rot -= 1;
-    if (this.keysDown.has('KeyE')) rot += 1;
-    if (rot) {
-      this.renderer.yaw += rot * 1.9 * dt;
-      this.cb.onDirChanged();
-    }
+      let rot = 0;
+      if (this.keysDown.has('KeyQ')) rot -= 1;
+      if (this.keysDown.has('KeyE')) rot += 1;
+      if (rot) {
+        this.renderer.yaw += rot * 1.9 * dt;
+        this.cb.onDirChanged();
+      }
 
-    if (this.keysDown.has('Equal') || this.keysDown.has('NumpadAdd')) {
-      this.renderer.dist = Math.max(6, this.renderer.dist - 12 * dt);
-    }
-    if (this.keysDown.has('Minus') || this.keysDown.has('NumpadSubtract')) {
-      this.renderer.dist = Math.min(34, this.renderer.dist + 12 * dt);
+      if (this.keysDown.has('Equal') || this.keysDown.has('NumpadAdd')) {
+        this.renderer.dist = Math.max(6, this.renderer.dist - 12 * dt);
+      }
+      if (this.keysDown.has('Minus') || this.keysDown.has('NumpadSubtract')) {
+        this.renderer.dist = Math.min(40, this.renderer.dist + 12 * dt);
+      }
     }
 
     const activeCursor = this.hoverTile ?? (this.lastTapTimer > 0 ? this.lastTapTile : null);
@@ -117,10 +123,26 @@ export class InputController {
     this.lastTapTile = { x: tile.x, z: tile.z };
     this.lastTapTimer = 1.4;
 
+    // Land reclamation tools
+    if (this.selectedTool === 'place_sand' || this.selectedTool === 'place_grass') {
+      const kind = this.selectedTool === 'place_sand' ? 'sand' : 'grass';
+      const res = this.world.placeLand(tile.x, tile.z, kind);
+      if (!res.ok && !isDragPaint && res.reason) {
+        this.cb.onToast(res.reason);
+      }
+      return;
+    }
+
     if (this.selectedTool === 'delete') {
       if (this.world.removeBuilding(tile.x, tile.z)) {
         this.lastPlacedBelt = null;
       }
+      return;
+    }
+
+    // Clicking an existing Workshop opens its recipe selector (never accidentally overwritten!)
+    if (!isDragPaint && t.building?.type === 'workshop') {
+      this.cb.onOpenWorkshop(tile.x, tile.z);
       return;
     }
 
@@ -130,6 +152,11 @@ export class InputController {
       this.buildDir = t.building.dir;
       this.world.dirtyBuildings = true;
       this.cb.onDirChanged();
+      return;
+    }
+
+    // Avoid overwriting existing non-belt buildings while drag-painting belts
+    if (isDragPaint && t.building && t.building.type !== 'belt') {
       return;
     }
 
@@ -157,9 +184,17 @@ export class InputController {
     const res = this.world.placeBuilding(tile.x, tile.z, this.selectedTool, this.buildDir);
     if (res.ok) {
       this.lastPlacedBelt = this.selectedTool === 'belt' ? { x: tile.x, z: tile.z } : null;
+      if (this.selectedTool === 'workshop' && !this.shownWorkshopHint) {
+        this.shownWorkshopHint = true;
+        this.cb.onToast('Кликни по Цеху, чтобы выбрать рецепт (Шестерни, Катушки, Бетон)');
+      }
     } else if (!isDragPaint && res.reason) {
       this.cb.onToast(res.reason);
     }
+  }
+
+  private isPaintableTool(tool: ToolType): boolean {
+    return tool === 'belt' || tool === 'delete' || tool === 'place_sand' || tool === 'place_grass';
   }
 
   private bindEvents(): void {
@@ -169,6 +204,17 @@ export class InputController {
         this.cb.onSave();
         return;
       }
+      if (e.code === 'Escape') {
+        this.lastPlacedBelt = null;
+        this.cb.onEscape();
+        return;
+      }
+      if (e.code === 'KeyB') {
+        this.cb.onToggleShop();
+        return;
+      }
+      if (this.cb.isModalOpen()) return;
+
       this.keysDown.add(e.code);
 
       if (e.code === 'KeyR') {
@@ -187,14 +233,15 @@ export class InputController {
         this.selectTool('storage');
       } else if (e.code === 'Digit7' || e.code === 'KeyX' || e.code === 'Delete' || e.code === 'Backspace') {
         this.selectTool('delete');
+      } else if (e.code === 'Digit8') {
+        this.selectTool('place_sand');
+      } else if (e.code === 'Digit9') {
+        this.selectTool('place_grass');
       } else if (e.code === 'Space') {
         e.preventDefault();
         this.cb.onToggleSpeed();
       } else if (e.code === 'KeyV') {
         this.cb.onToggleTilt();
-      } else if (e.code === 'Escape') {
-        this.lastPlacedBelt = null;
-        this.cb.onEscape();
       }
     });
 
@@ -202,6 +249,7 @@ export class InputController {
     window.addEventListener('blur', () => this.keysDown.clear());
 
     this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.cb.isModalOpen()) return;
       this.canvas.setPointerCapture(e.pointerId);
 
       if (e.pointerType === 'mouse') {
@@ -222,9 +270,13 @@ export class InputController {
         } else if (e.button === 2) {
           this.mouseMode = 'orbit';
         } else if (e.button === 0) {
-          if (this.selectedTool === 'belt' || this.selectedTool === 'delete') {
+          const hitTile = this.renderer.pickGroundTile(e.clientX, e.clientY);
+          const hitBuilding = hitTile ? this.world.getTile(hitTile.x, hitTile.z)?.building : null;
+          if (hitBuilding?.type === 'workshop' && this.selectedTool !== 'delete' && this.selectedTool !== 'place_sand' && this.selectedTool !== 'place_grass') {
+            this.mouseMode = 'click';
+          } else if (this.isPaintableTool(this.selectedTool)) {
             this.mouseMode = 'paint';
-            this.applyToolAt(this.renderer.pickGroundTile(e.clientX, e.clientY), false);
+            this.applyToolAt(hitTile, false);
           } else {
             this.mouseMode = 'click';
           }
@@ -256,7 +308,7 @@ export class InputController {
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'mouse') {
+      if (e.pointerType === 'mouse' && !this.cb.isModalOpen()) {
         this.isMouseHover = true;
         this.hoverTile = this.renderer.pickGroundTile(e.clientX, e.clientY);
       }
@@ -287,7 +339,6 @@ export class InputController {
         return;
       }
 
-      // Touch drag / pinch / twist
       if (this.pointers.size === 1) {
         const moved = Math.hypot(pt.x - pt.startX, pt.y - pt.startY);
         if (moved > 10) this.gestureMoved = true;
@@ -303,7 +354,7 @@ export class InputController {
         const angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
         if (this.prevCenter) this.renderer.pan(cx - this.prevCenter.x, cy - this.prevCenter.y);
         if (this.prevPinchDist && dist > 10) {
-          this.renderer.dist = Math.max(6, Math.min(34, this.renderer.dist * (this.prevPinchDist / dist)));
+          this.renderer.dist = Math.max(6, Math.min(40, this.renderer.dist * (this.prevPinchDist / dist)));
         }
         if (this.prevPinchAngle !== null) {
           let da = angle - this.prevPinchAngle;
@@ -365,8 +416,9 @@ export class InputController {
     this.canvas.addEventListener(
       'wheel',
       (e) => {
+        if (this.cb.isModalOpen()) return;
         e.preventDefault();
-        this.renderer.dist = Math.max(6, Math.min(34, this.renderer.dist * (1 + e.deltaY * 0.001)));
+        this.renderer.dist = Math.max(6, Math.min(40, this.renderer.dist * (1 + e.deltaY * 0.001)));
       },
       { passive: false },
     );

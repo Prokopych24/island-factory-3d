@@ -74,6 +74,7 @@ export interface BuildingMeshBundle {
   group: THREE.Group;
   drill?: THREE.Object3D;
   gear?: THREE.Object3D;
+  recipeMat?: THREE.MeshStandardMaterial;
   fireMat?: THREE.MeshStandardMaterial;
   beacon?: THREE.Object3D;
   beaconMat?: THREE.MeshStandardMaterial;
@@ -189,6 +190,9 @@ export function createBuildingMesh(type: BuildingType): BuildingMeshBundle {
     addBox(g, 0.38, 0.20, 0.18, 0, 0.20, 0.44, roofMat);
     addBox(g, 0.38, 0.20, 0.18, 0, 0.20, -0.44, mat(0x64748b));
 
+    const recipeMat = mat(0x38bdf8, 0x38bdf8, 0.45);
+    addBox(g, 0.64, 0.06, 0.14, 0, 0.86, -0.18, recipeMat, false);
+
     const gear = new THREE.Group();
     gear.position.set(0, 0.70, 0.22);
     const gearMat = mat(0xfacc15, 0xeab308, 0.15);
@@ -198,7 +202,7 @@ export function createBuildingMesh(type: BuildingType): BuildingMeshBundle {
     addCyl(gear, 0.06, 0.06, 0.10, 6, 0, 0.02, 0, baseMat);
     g.add(gear);
 
-    return { group: g, gear };
+    return { group: g, gear, recipeMat };
   }
 
   if (type === 'splitter') {
@@ -283,6 +287,9 @@ export function createItemPrototype(kind: ItemKind): THREE.Group {
     addOcta(g, 0.08, 0.08, 0.08, -0.05, 0.09, 0.04, mat(0xfb923c));
   } else if (kind === 'stone') {
     addOcta(g, 0.15, 0.11, 0.14, 0, 0.10, 0, mat(0xa8a29e));
+  } else if (kind === 'sand_raw') {
+    addCyl(g, 0.03, 0.17, 0.13, 6, 0, 0.07, 0, mat(0xe6c98a));
+    addOcta(g, 0.09, 0.06, 0.09, 0.08, 0.05, 0.05, mat(0xd4b16a));
   } else if (kind === 'iron_ingot') {
     addBox(g, 0.24, 0.10, 0.14, 0, 0.07, 0, mat(0xe2e8f0));
   } else if (kind === 'copper_ingot') {
@@ -297,6 +304,10 @@ export function createItemPrototype(kind: ItemKind): THREE.Group {
   } else if (kind === 'copper_coil') {
     addCyl(g, 0.11, 0.11, 0.14, 8, 0, 0.09, 0, mat(0xfacc15));
     addCyl(g, 0.05, 0.05, 0.17, 6, 0, 0.09, 0, mat(0x475569));
+  } else if (kind === 'concrete') {
+    addBox(g, 0.25, 0.15, 0.22, 0, 0.09, 0, mat(0x94a3b8));
+    addBox(g, 0.27, 0.04, 0.24, 0, 0.16, 0, mat(0xcbd5e1));
+    addBox(g, 0.26, 0.03, 0.05, 0, 0.09, 0, mat(0x475569), false);
   }
   return g;
 }
